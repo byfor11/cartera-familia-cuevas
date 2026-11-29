@@ -57,28 +57,17 @@
     const k = $('.kpis'); if (k && state.data) k.outerHTML = kpisHtml(state.data);
   }
 
-  /* ---------- Reloj ---------- */
-  function tickClock() {
-    const now = new Date();
-    try {
-      const t = now.toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-      const tz = (now.toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', timeZoneName: 'short' }).split(' ').pop() || '').replace('GMT+1', 'CET').replace('GMT+2', 'CEST');
-      $('#clock-t').textContent = t + ' ' + tz;
-      $('#clock-d').textContent = now.toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    } catch (e) { $('#clock-t').textContent = now.toTimeString().slice(0, 8); }
-  }
-  tickClock(); setInterval(tickClock, 1000);
-
-  /* v20: dos fechas distintas y visibles: día de los datos (último día COMPLETO) y momento en que se actualizó la app. */
+  /* v20/v24: dos fechas visibles en cabecera (Datos y act.), ambas con año; sin reloj en vivo. */
   function setDataStamp(d) {
     const datos = F.date(d.fecha_datos), act = F.when(d.generado);
     const foot = $('#foot-date');
     if (foot) { foot.innerHTML = `<span data-test="foot-datos">Datos a ${datos}</span><span class="dot" aria-hidden="true">·</span><span data-test="foot-act">actualizado el ${act}</span>`; }
     const st = $('#data-stamp');
     if (st) {
-      const t = F.ymd(d.generado), short = t ? (t.h ? `${t.d}/${t.mo} ${t.h}:${t.mi}` : `${t.d}/${t.mo}`) : '—';
+      const t = F.ymd(d.generado);
+      const actShort = t ? (t.h ? `${t.d}/${t.mo}/${t.y} ${t.h}:${t.mi}` : `${t.d}/${t.mo}/${t.y}`) : '—';
       st.hidden = false;
-      st.innerHTML = `<span data-test="stamp-datos">Datos ${F.dateDM(d.fecha_datos)}</span><span class="dot" aria-hidden="true">·</span><span data-test="stamp-act">act. ${short}</span>`;
+      st.innerHTML = `<span data-test="stamp-datos">Datos ${datos}</span><span class="dot" aria-hidden="true">·</span><span data-test="stamp-act">act. ${actShort}</span>`;
       st.setAttribute('title', `Datos a ${datos} (último día completo). Actualizado el ${act} (hora de Madrid).`);
     }
   }
