@@ -4,7 +4,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const state = { tab: 'cartera', data: null, view: 'graph', calUnit: 'pct', period: 'all', ovl: { bench: false }, month: null, sort: 'valor', q: '', tipo: '' };
+  const state = { tab: 'cartera', data: null, view: 'graph', calUnit: 'pct', period: 'all', ovl: { bench: false }, month: null, sort: 'valor', q: '', tipo: '', hideHero: false, hideValor: false };
   const TIPO_K = { 'Renta Variable': 'rv', 'Renta Variable (indexado)': 'rv', 'Renta Fija': 'rf', 'Monetario': 'mon', 'Retorno Absoluto': 'ra', 'Plan de pensiones': 'pp', 'Liquidez': 'liq' };
   const tk = (t) => TIPO_K[t] || 'liq';
   const arrow = (x) => (x > 0 ? '▲' : x < 0 ? '▼' : '■');
@@ -22,6 +22,40 @@
     line: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>',
     search: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>',
   };
+  const LS_HIDE_HERO = 'cartera-family-hide-hero';
+  const LS_HIDE_VALOR = 'cartera-family-hide-valor';
+  const MASK_CAP = '••••••\u00a0€';
+  const MASK_EUR = '••••\u00a0€';
+  function readPrivacy() {
+    try { state.hideHero = localStorage.getItem(LS_HIDE_HERO) === '1'; state.hideValor = localStorage.getItem(LS_HIDE_VALOR) === '1'; }
+    catch (e) { state.hideHero = false; state.hideValor = false; }
+  }
+  function persistPrivacy() {
+    try { localStorage.setItem(LS_HIDE_HERO, state.hideHero ? '1' : '0'); localStorage.setItem(LS_HIDE_VALOR, state.hideValor ? '1' : '0'); } catch (e) {}
+  }
+  function eyeSvg(hidden) {
+    return hidden
+      ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 10.6A3 3 0 0 0 12 15a3 3 0 0 0 3-3 3 3 0 0 0-.6-1.8"/><path d="M9.9 5.1A11 11 0 0 1 12 5c7 0 10 7 10 7a13 13 0 0 1-3.2 3.8"/><path d="M6.1 6.1C3.8 7.8 2 12 2 12s3 7 10 7a10 10 0 0 0 3.2-.5"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  }
+  function eyeBtn(which, hidden) {
+    const label = hidden ? 'Mostrar importes' : 'Ocultar importes';
+    return `<button type="button" class="eye-btn" data-eye="${which}" data-test="eye-${which}" aria-pressed="${hidden}" aria-label="${label}" title="${label}">${eyeSvg(hidden)}</button>`;
+  }
+  function heroCap(x) { return state.hideHero ? MASK_CAP : F.eur(x); }
+  function heroEur(x, signed) { return state.hideHero ? MASK_EUR : (signed ? F.eurSigned(x) : F.eur(x)); }
+  function heroEur0(x) { return state.hideHero ? MASK_EUR : F.eur(x, 0); }
+  function signedOrMask(x, fmt) { return state.hideHero ? MASK_EUR : signed(x, fmt); }
+  function colEur(x) { return state.hideValor ? MASK_CAP : F.eur(x); }
+  function syncHeroEye() {
+    const b = $('[data-eye="hero"]');
+    if (b) {
+      const hidden = !!state.hideHero, label = hidden ? 'Mostrar importes' : 'Ocultar importes';
+      b.setAttribute('aria-pressed', String(hidden)); b.setAttribute('aria-label', label); b.setAttribute('title', label); b.innerHTML = eyeSvg(hidden);
+    }
+    const cap = $('[data-test="valor"]'); if (cap && state.data) cap.textContent = heroCap(state.data.resumen.valor);
+    const k = $('.kpis'); if (k && state.data) k.outerHTML = kpisHtml(state.data);
+  }
 
   /* ---------- Reloj ---------- */
   function tickClock() {
@@ -93,7 +127,7 @@
       <div class="eq-top">
         <h2 class="eq-greet" id="h-eq">Bienvenida Eva,<br class="greet-break"> el patrimonio de vuestra familia es de:</h2>
         <div>
-          <p class="big" data-test="valor">${F.eur(r.valor)}</p>
+          <div class="hero-val"><p class="big" data-test="valor">${heroCap(r.valor)}</p>${eyeBtn('hero', state.hideHero)}</div>
           <div class="chip-row"><span class="chg" id="chg"></span><span class="chip-note" id="chg-note"></span>${infoBtn('twr', 'cómo se calcula la rentabilidad de cada periodo')}</div>
         </div>
         <div class="ctrls">
@@ -115,7 +149,7 @@
     $('#periods').innerHTML = ps.map((p) => `<button type="button" data-period="${p.id}" aria-pressed="${p.id === state.period}"><span class="pl">${p.label}</span><span class="pv ${tileSign(p)}">${tileVal(p)}</span></button>`).join('');
     const chg = $('#chg');
     chg.className = 'chg ' + F.sign(cur.eur);
-    chg.innerHTML = `<span><span aria-hidden="true">${arrow(cur.eur)} </span>${F.pctSigned(cur.pct)}</span><span class="sep" aria-hidden="true">|</span><span>${F.eurSigned(cur.eur)}</span>`;
+    chg.innerHTML = `<span><span aria-hidden="true">${arrow(cur.eur)} </span>${F.pctSigned(cur.pct)}</span><span class="sep" aria-hidden="true">|</span><span data-test="chg-eur">${heroEur(cur.eur, true)}</span>`;
     $('#chg-note').innerHTML = `${esc(cur.note)} · resultado neto sobre lo aportado · <span class="twr-note">TWR ${F.pctSigned(cur.twr)}</span>`;
     $$('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
     if (state.view === 'calendar') { drawCalendar(area); return; }
@@ -140,29 +174,29 @@
     const iniAt = Object.fromEntries(ini.map((m) => [m.k, m]));
     const flowK = []; // v10: solo se marcan las dos aportaciones; los escalones de la línea son compras de fondos
     const dm = (f) => F.date(f).slice(0, 5);
-    const points = ini.map((m) => ({ i: m.k, v: 0, cls: 'ini', label: `${m.plataforma} · ${dm(m.f_aportacion)}`, sub: '+' + F.eur(m.importe, 0) }))
+    const points = ini.map((m) => ({ i: m.k, v: 0, cls: 'ini', label: `${m.plataforma} · ${dm(m.f_aportacion)}`, sub: state.hideHero ? MASK_EUR : '+' + F.eur(m.importe, 0) }))
       .concat(flowK.map((k) => ({ i: k, v: 0 })));
     const row = (cls, lab, val, sgn) => `<span><i class="lsw ${cls}" aria-hidden="true"></i>${lab}: <b class="${sgn || ''}">${val}</b></span>`;
     const tipHtml = (i) => {
       const m = iniAt[i], fl = i > 0 ? s[i].i - s[i - 1].i : (isAll ? s[0].i : 0);
       return `<strong>${F.date(dates[i])}</strong>`
-        + row('val', 'Valor', F.eur(s[i].v))
-        + (cus[i] > 0.004 ? row('cus', 'Custodia Fidelity', F.eurSigned(-cus[i])) : '')
-        + row('inv', baseName, F.eur(baseEur[i]))
-        + row('', gain[i] >= 0 ? 'Ganancia' : 'Pérdida', `${F.eurSigned(gain[i])} (${F.pctSigned(gpct[i])})`, F.sign(gain[i]))
+        + row('val', 'Valor', heroEur(s[i].v))
+        + (cus[i] > 0.004 ? row('cus', 'Custodia Fidelity', heroEur(-cus[i], true)) : '')
+        + row('inv', baseName, heroEur(baseEur[i]))
+        + row('', gain[i] >= 0 ? 'Ganancia' : 'Pérdida', `${heroEur(gain[i], true)} (${F.pctSigned(gpct[i])})`, state.hideHero ? '' : F.sign(gain[i]))
         + row('gain', 'Rentabilidad TWR', F.pctSigned(twr[i]), F.sign(twr[i]))
         + (state.ovl.bench ? row('bench', 'Benchmark', F.pctSigned(bench[i])) : '')
-        + (m ? `<span class="tip-ini"><i class="ptsw" aria-hidden="true"></i>Aportación ${esc(m.plataforma)} (${dm(m.f_aportacion)}): <b>${F.eur(m.importe)}</b></span>`
+        + (m ? `<span class="tip-ini"><i class="ptsw" aria-hidden="true"></i>Aportación ${esc(m.plataforma)} (${dm(m.f_aportacion)}): <b>${heroEur(m.importe)}</b></span>`
              + `<span class="tip-sub">Compras de fondos: ${m.compras.map(dm).join(' · ')}</span>`
-           : fl > 0.005 && i > 0 ? `<span class="tip-sub">Compras de fondos del día: ${F.eur(fl)}</span>` : '');
+           : fl > 0.005 && i > 0 ? `<span class="tip-sub">Compras de fondos del día: ${heroEur(fl)}</span>` : '');
     };
-    const tipText = (i) => `${F.date(dates[i])}. Valor ${F.eur(s[i].v)}.${cus[i] > 0.004 ? ` Custodia Fidelity acumulada ${F.eur(cus[i])}.` : ''} ${baseName} ${F.eur(baseEur[i])}. ${gain[i] >= 0 ? 'Ganancia' : 'Pérdida'} ${F.eurSigned(gain[i])}, ${F.pctSigned(gpct[i])}. Rentabilidad TWR ${F.pctSigned(twr[i])}.` + (iniAt[i] ? ` Aportación a ${iniAt[i].plataforma} el ${F.date(iniAt[i].f_aportacion)}: ${F.eur(iniAt[i].importe)}.` : '') + (state.ovl.bench ? ` Benchmark ${F.pctSigned(bench[i])}.` : '');
+    const tipText = (i) => `${F.date(dates[i])}. Valor ${heroEur(s[i].v)}.${cus[i] > 0.004 ? ` Custodia Fidelity acumulada ${heroEur(cus[i])}.` : ''} ${baseName} ${heroEur(baseEur[i])}. ${gain[i] >= 0 ? 'Ganancia' : 'Pérdida'} ${heroEur(gain[i], true)}, ${F.pctSigned(gpct[i])}. Rentabilidad TWR ${F.pctSigned(twr[i])}.` + (iniAt[i] ? ` Aportación a ${iniAt[i].plataforma} el ${F.date(iniAt[i].f_aportacion)}: ${heroEur(iniAt[i].importe)}.` : '') + (state.ovl.bench ? ` Benchmark ${F.pctSigned(bench[i])}.` : '');
     const opts = {
       xFmt: (f) => (f === dates[L] ? F.dateDM(f) : F.dateShort(f)),
       yFmt: (y, step) => (Math.abs(y) < 1e-12 ? '0%' : F.num(y * 100, decFor(step * 100)) + '%'),
       tipHtml, tipText, points, areaBase: 0, baseline: {},
-      ariaLabel: `Ganancia o pérdida sobre ${isAll ? 'el capital aportado' : 'la base del periodo'} del ${F.date(dates[0])} al ${F.date(dates[L])}: la línea de la cartera va por encima de la línea de capital aportado cuando hay ganancia y por debajo cuando hay pérdida. Termina en ${F.pctSigned(gpct[L])} (${F.eurSigned(gain[L])}) sobre ${F.eur(baseEur[L], 0)}. Mínimo ${F.pctSigned(Math.min(...gpct))}, máximo ${F.pctSigned(Math.max(...gpct))}.`
-        + (ini.length ? ' Aportaciones: ' + ini.map((m) => `${m.plataforma} ${F.eur(m.importe, 0)} el ${F.date(m.f_aportacion)}`).join('; ') + '.' : '')
+      ariaLabel: `Ganancia o pérdida sobre ${isAll ? 'el capital aportado' : 'la base del periodo'} del ${F.date(dates[0])} al ${F.date(dates[L])}: la línea de la cartera va por encima de la línea de capital aportado cuando hay ganancia y por debajo cuando hay pérdida. Termina en ${F.pctSigned(gpct[L])} (${heroEur(gain[L], true)}) sobre ${heroEur0(baseEur[L])}. Mínimo ${F.pctSigned(Math.min(...gpct))}, máximo ${F.pctSigned(Math.max(...gpct))}.`
+        + (ini.length ? ' Aportaciones: ' + ini.map((m) => `${m.plataforma} ${heroEur0(m.importe)} el ${F.date(m.f_aportacion)}`).join('; ') + '.' : '')
         + (state.ovl.bench ? ` Benchmark con el mismo dinero: ${F.pctSigned(bench[L])}.` : ''),
     };
     area.innerHTML = `<div class="chart-top"><div class="legend">
@@ -204,12 +238,13 @@
       const dow = (firstDow + day - 1) % 7; if (dow > 4) continue;
       const iso = `${y}-${String(mo).padStart(2, '0')}-${String(day).padStart(2, '0')}`; const it = byDate[iso];
       if (!it) { cells.push(`<div class="d empty"><span class="n" aria-hidden="true">${day}</span><span class="sr-only">${day}: sin dato</span></div>`); continue; }
-      const dv = state.calUnit === 'pct' ? (it.r == null ? null : F.pctSigned(it.r, 2).replace('\u00a0%', '%')) : (it.e == null ? null : (it.e > 0 ? '+' : '') + F.num(it.e, 0));
-      cells.push(`<div class="d ${tint(it.r, 0.0025, 0.0075)}" role="listitem" data-date="${iso}" aria-label="${day} de ${MESES[mo - 1]}: ${it.r == null ? 'inicio de la cartera' : F.pctSigned(it.r) + ', ' + F.eurSigned(it.e)}"><span class="n">${day}</span><span class="v">${dv == null ? 'inicio' : dv}</span></div>`);
+      const hideE = state.hideHero && state.calUnit === 'eur';
+      const dv = state.calUnit === 'pct' ? (it.r == null ? null : F.pctSigned(it.r, 2).replace('\u00a0%', '%')) : (it.e == null ? null : (hideE ? '••••' : (it.e > 0 ? '+' : '') + F.num(it.e, 0)));
+      cells.push(`<div class="d ${tint(it.r, 0.0025, 0.0075)}" role="listitem" data-date="${iso}" aria-label="${day} de ${MESES[mo - 1]}: ${it.r == null ? 'inicio de la cartera' : F.pctSigned(it.r) + ', ' + heroEur(it.e, true)}"><span class="n">${day}</span><span class="v">${dv == null ? 'inicio' : dv}</span></div>`);
     }
     area.innerHTML = `<div class="cal-top"><p class="label" style="margin:0">${state.calUnit === 'pct' ? 'Rentabilidad mensual (TWR)' : 'Ganancia mensual en € (sin aportaciones)'} · elige un mes</p>
       <div class="toggle sm" role="group" aria-label="Unidad del calendario"><button type="button" data-cal-unit="pct" aria-pressed="${state.calUnit === 'pct'}">%</button><button type="button" data-cal-unit="eur" aria-pressed="${state.calUnit === 'eur'}">€</button></div></div>
-      <div class="cal-months" role="group" aria-label="Meses">${months.map((m) => { const [yy, mm] = m.m.split('-').map(Number); return `<button type="button" class="${tint(m.r, 0.01, 0.025)}" data-month="${m.m}" aria-pressed="${m.m === state.month}" aria-label="${MESES[mm - 1]} ${yy}: ${F.pctSigned(m.r)}, ${F.eurSigned(m.e)}"><span class="m">${MESES[mm - 1].slice(0, 3)} ${String(yy).slice(2)}</span><span class="v">${state.calUnit === 'pct' ? F.pctSigned(m.r, 2).replace('\u00a0%', '%') : (m.e > 0 ? '+' : '') + F.num(m.e, 0) + '€'}</span></button>`; }).join('')}</div>
+      <div class="cal-months" role="group" aria-label="Meses">${months.map((m) => { const [yy, mm] = m.m.split('-').map(Number); return `<button type="button" class="${tint(m.r, 0.01, 0.025)}" data-month="${m.m}" aria-pressed="${m.m === state.month}" aria-label="${MESES[mm - 1]} ${yy}: ${F.pctSigned(m.r)}, ${heroEur(m.e, true)}"><span class="m">${MESES[mm - 1].slice(0, 3)} ${String(yy).slice(2)}</span><span class="v">${state.calUnit === 'pct' ? F.pctSigned(m.r, 2).replace('\u00a0%', '%') : (state.hideHero ? '••••' : (m.e > 0 ? '+' : '') + F.num(m.e, 0) + '€')}</span></button>`; }).join('')}</div>
       <p class="label" style="margin-top:8px">${MESES[mo - 1]} ${y} · día a día${state.calUnit === 'pct' ? ' (%)' : ' (€)'} · <span class="chart-datos" data-test="chart-datos">Datos a ${F.dateDM(state.data.fecha_datos)}</span></p>
       <div class="cal-head" aria-hidden="true"><span>LUN</span><span>MAR</span><span>MIÉ</span><span>JUE</span><span>VIE</span></div>
       <div class="cal-grid" role="list" aria-label="Rentabilidad diaria de ${MESES[mo - 1]} ${y}">${cells.join('')}</div>
@@ -256,13 +291,13 @@
     const ap = d.inicios || [];
     const late = (m) => m.detalle.filter((x) => x.f && (new Date(x.f) - new Date(m.f_aportacion)) / 864e5 > 7);
     return `<section class="kpis" aria-label="Resumen">
-      <article class="kpi"><div class="kpi-top"><h2 class="label">Patrimonio total</h2><span class="ico ico-b">${ICON.euro}</span></div>
-        <p class="kv" style="margin-bottom:0">${F.eur(r.valor)}</p>
-        <p class="ks" style="margin-bottom:0">${signed(r.valor - r.invertido, F.eurSigned)} valor − aportado</p>
-        <p class="ks" style="margin:2px 0 0" data-test="pl">${signed(r.pl, F.eurSigned)} resultado neto (tras ${F.eur(r.custodia_acum)} de custodia pendiente)</p></article>
-      <article class="kpi"><div class="kpi-top"><h2 class="label">Aportado a la cartera</h2><span class="ico ico-g">${ICON.wallet}</span></div>
-        <p class="kv" style="margin-bottom:0" data-test="invertido">${F.eur(r.invertido)}</p>
-        <div class="kpi-rows" data-test="aportaciones"><div><span>Aportaciones</span><b>${ap.length}</b></div>${ap.map((m) => `<div data-test="aport-${esc(m.plataforma)}"><span>${F.date(m.f_aportacion).slice(0, 5)} · ${esc(m.plataforma)}</span><b>${F.eur(m.importe)}</b></div>${late(m).map((x) => `<div class="kpi-note"><span>incluye ${esc(x.nombre)} ${F.eur(x.importe)} (${F.date(x.f).slice(0, 5)})</span></div>`).join('')}`).join('')}<div><span>Liquidez incluida</span><span>${F.eur(r.efectivo)}</span></div></div></article>
+      <article class="kpi" data-kpi="patrimonio"><div class="kpi-top"><h2 class="label">Patrimonio total</h2><span class="ico ico-b">${ICON.euro}</span></div>
+        <p class="kv" style="margin-bottom:0" data-test="patrimonio">${heroCap(r.valor)}</p>
+        <p class="ks" style="margin-bottom:0">${signedOrMask(r.valor - r.invertido, F.eurSigned)} valor − aportado</p>
+        <p class="ks" style="margin:2px 0 0" data-test="pl">${signedOrMask(r.pl, F.eurSigned)} resultado neto (tras ${heroEur(r.custodia_acum)} de custodia pendiente)</p></article>
+      <article class="kpi" data-kpi="aportado"><div class="kpi-top"><h2 class="label">Aportado a la cartera</h2><span class="ico ico-g">${ICON.wallet}</span></div>
+        <p class="kv" style="margin-bottom:0" data-test="invertido">${heroCap(r.invertido)}</p>
+        <div class="kpi-rows" data-test="aportaciones"><div><span>Aportaciones</span><b>${ap.length}</b></div>${ap.map((m) => `<div data-test="aport-${esc(m.plataforma)}"><span>${F.date(m.f_aportacion).slice(0, 5)} · ${esc(m.plataforma)}</span><b>${heroEur(m.importe)}</b></div>${late(m).map((x) => `<div class="kpi-note"><span>incluye ${esc(x.nombre)} ${heroEur(x.importe)} (${F.date(x.f).slice(0, 5)})</span></div>`).join('')}`).join('')}<div><span>Liquidez incluida</span><span>${heroEur(r.efectivo)}</span></div></div></article>
       <article class="kpi"><div class="kpi-top"><h2 class="label">Rentabilidad</h2><span class="kpi-ic">${infoBtn('neto', 'la rentabilidad neta')}<span class="ico ico-a">${ICON.target}</span></span></div>
         <p class="kv" style="margin-bottom:0" data-test="plp">${signed(r.plp, F.pctSigned)} <span class="chip-note">neta</span></p>
         <div class="kpi-rows"><div><span>TWR desde inicio</span><b data-test="twr">${signed(r.twr, F.pctSigned)}</b></div><div><span>TWR anualizada</span><b>${signed(r.twr_anual, F.pctSigned)}</b></div><div><span>Objetivo</span><span>sin definir</span></div></div></article>
@@ -299,7 +334,14 @@
   function fundTable(o) {
     const L = Object.assign({ qty: 'Cantidad comprada', qtySub: 'participaciones', since: 'Desde compra', sinceEur: '€ desde compra' }, o.labels || {});
     const list = o.list, btn = o.btn || 'data-pos';
-    const th = (k, t) => `<th scope="col" ${o.sort === k ? 'aria-sort="descending"' : ''}><button type="button" data-sort="${k}">${t}${o.sort === k ? ' <span aria-hidden="true">▼</span>' : ''}</button></th>`;
+    const th = (k, t) => {
+      const sortBtn = `<button type="button" data-sort="${k}">${t}${o.sort === k ? ' <span aria-hidden="true">▼</span>' : ''}</button>`;
+      if (k === 'valor') {
+        const inner = o.privacyEye ? `<span class="th-valor-row">${sortBtn}${eyeBtn('valor', state.hideValor)}</span>` : sortBtn;
+        return `<th scope="col" class="th-valor"${o.sort === k ? ' aria-sort="descending"' : ''}>${inner}</th>`;
+      }
+      return `<th scope="col" ${o.sort === k ? 'aria-sort="descending"' : ''}>${sortBtn}</th>`;
+    };
     return `<table class="ftable"><caption class="sr-only">${esc(o.caption)}</caption>
       <thead><tr><th scope="col" class="first">Fondo / posición</th><th scope="col" class="l">Tipo</th><th scope="col" class="wrap">${L.qty}<small class="thsub">${L.qtySub}</small></th><th scope="col" class="wrap">Precio actual (NAV)<small class="thsub">por participación</small></th>${th('valor', 'Valor en EUR')}${th('diario', 'Diario')}${th('compra', L.since)}${th('eur', L.sinceEur)}${th('peso', 'Peso %')}<th scope="col">Tendencia</th></tr></thead>
       <tbody>${list.length ? list.map((p) => `<tr data-test="pos-${esc(p.id)}">
@@ -307,7 +349,7 @@
         <td class="l"><span class="pill ${p.tipoCls || 'k-' + tk(p.tipo)}">${esc(p.tipo)}</span></td>
         <td data-test="cantidad">${p.participaciones == null ? '—' : exact(p.participaciones)}${p.estimado ? '<span class="mark" aria-label="estimadas">†</span>' : ''}</td>
         <td data-test="nav" title="${p.vl == null ? '' : 'NAV del ' + F.date(p.fecha_vl)}">${p.vl == null ? '—' : exact(p.vl) + '\u00a0€'}${p.vl != null && p.fecha_vl !== o.fecha ? `<small class="navd">${F.date(p.fecha_vl).slice(0, 5)}</small>` : ''}</td>
-        <td class="val">${F.eur(p.valor)}</td>
+        <td class="val" data-test="valor-eur">${o.privacyEye ? colEur(p.valor) : F.eur(p.valor)}</td>
         <td>${signed(p.diario, (x) => F.pctSigned(x))}</td>
         <td>${signed(p.plp, (x) => F.pctSigned(x))}</td>
         <td class="eurc" data-test="pl-eur">${signed(p.pl, (x) => F.eurSigned(x))}</td>
@@ -322,9 +364,9 @@
     const tot = list.reduce((a, p) => a + p.valor, 0), totW = list.reduce((a, p) => a + p.peso, 0);
     // Suma en céntimos (sin errores de coma flotante): con todas las filas = valor − aportado de la cartera
     const totPl = list.reduce((a, p) => a + Math.round(p.pl * 100), 0) / 100, totInv = list.reduce((a, p) => a + p.invertido, 0);
-    $('#ftable').innerHTML = fundTable({ list, sort: state.sort, fecha: state.data.fecha_datos, caption: `Posiciones activas a ${F.date(d.fecha_datos)}`, foot: () => {
+    $('#ftable').innerHTML = fundTable({ list, sort: state.sort, fecha: state.data.fecha_datos, privacyEye: true, caption: `Posiciones activas a ${F.date(d.fecha_datos)}`, foot: () => {
         const full = list.length === d.posiciones.length, cu = d.resumen.custodia_acum || 0, net = d.resumen.pl;
-        const sub = `<tr${full ? ' class="tf-sub"' : ''}><th scope="row" class="first">${full ? 'Total fondos <small>valor − aportado</small>' : 'Total (filtrado)'}</th><td></td><td></td><td></td><td>${F.eur(tot)}</td><td></td><td data-test="${full ? 'sum-plp' : 'total-plp'}">${totInv ? signed(totPl / totInv, (x) => F.pctSigned(x)) : ''}</td><td class="eurc" data-test="${full ? 'sum-pl-eur' : 'total-pl-eur'}">${signed(totPl, (x) => F.eurSigned(x))}</td><td>${F.pct(totW)}</td><td></td></tr>`;
+        const sub = `<tr${full ? ' class="tf-sub"' : ''}><th scope="row" class="first">${full ? 'Total fondos <small>valor − aportado</small>' : 'Total (filtrado)'}</th><td></td><td></td><td></td><td class="val" data-test="total-valor">${colEur(tot)}</td><td></td><td data-test="${full ? 'sum-plp' : 'total-plp'}">${totInv ? signed(totPl / totInv, (x) => F.pctSigned(x)) : ''}</td><td class="eurc" data-test="${full ? 'sum-pl-eur' : 'total-pl-eur'}">${signed(totPl, (x) => F.eurSigned(x))}</td><td>${F.pct(totW)}</td><td></td></tr>`;
         if (!full) return sub;
         // v12: total neto = suma por fondo − custodia de Fidelity acumulada = rentab_neta_eur (gráfico y tarjeta)
         return sub + `<tr class="tf-cus"><th scope="row" class="first">Custodia Fidelity <small>acumulada, aún no cobrada</small></th><td></td><td></td><td></td><td></td><td></td><td></td><td class="eurc" data-test="custodia-eur">${signed(-cu, (x) => F.eurSigned(x))}</td><td></td><td></td></tr>`
@@ -444,6 +486,7 @@
     mountMarket();
   }
   function render(d, key) {
+    readPrivacy();
     state.data = d;
     $('#lock-btn').hidden = false;
     setDataStamp(d);
@@ -465,6 +508,12 @@
       const t = ev.target.closest('button'); if (!t) return;
       if (t.dataset.tab) { showTab(t.dataset.tab, true); window.scrollTo(0, 0); return; }
       if (t.closest('#tab-actualidad') || t.closest('#tab-gestion')) return; // Actualidad (market.js) y Gestión personal (gestion.js) gestionan sus propios botones
+      if (t.dataset.eye) {
+        ev.stopPropagation();
+        if (t.dataset.eye === 'hero') { state.hideHero = !state.hideHero; persistPrivacy(); syncHeroEye(); drawEquity(); const b = $('[data-eye="hero"]'); b && b.focus(); }
+        else if (t.dataset.eye === 'valor') { state.hideValor = !state.hideValor; persistPrivacy(); drawTable(); const b = $('#ftable [data-eye="valor"]'); b && b.focus(); }
+        return;
+      }
       if (t.dataset.view) { state.view = t.dataset.view; drawEquity(); }
       else if (t.dataset.calUnit) { state.calUnit = t.dataset.calUnit; drawEquity(); const b = $(`[data-cal-unit="${state.calUnit}"]`); b && b.focus(); }
       else if (t.dataset.period) { state.period = t.dataset.period; if (state.view !== 'graph') state.view = 'graph'; drawEquity(); const pb = $(`[data-period="${state.period}"]`); pb && pb.focus(); }
