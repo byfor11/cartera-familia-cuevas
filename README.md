@@ -1,4 +1,4 @@
-# Cartera Family
+# Cartera Familia Cuevas
 
 App web personal (PWA) para consultar una cartera familiar desde el iPhone: capital, rentabilidad, gráfico, ratios y posiciones, y una pestaña «Actualidad» con datos públicos de mercado.
 

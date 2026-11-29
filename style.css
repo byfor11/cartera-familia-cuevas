@@ -30,8 +30,10 @@ button, input, select { font: inherit; color: inherit; }
 .topbar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 64px; }
 .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .logo { width: 36px; height: 36px; border-radius: 12px; flex: none; display: grid; place-items: center; color: #fff; background: linear-gradient(45deg, #2563eb, #60a5fa); border: 1px solid rgba(96, 165, 250, .25); box-shadow: 0 8px 20px rgba(59, 130, 246, .12); }
-.brand-t b { display: block; font-size: 15px; font-weight: 800; letter-spacing: -.01em; text-transform: uppercase; line-height: 1.15; white-space: nowrap; }
+.brand-t { min-width: 0; }
+.brand-t b { display: block; font-size: 13px; font-weight: 800; letter-spacing: -.02em; text-transform: none; line-height: 1.2; white-space: normal; }
 .brand-t span { display: block; font: 600 9px/1.2 var(--mono); color: var(--blue-t); letter-spacing: .12em; text-transform: uppercase; }
+@media (min-width: 820px) { .brand-t b { font-size: 15px; white-space: nowrap; } }
 .nav { display: none; gap: 4px; }
 .nav span { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; font-size: 12px; font-weight: 600; letter-spacing: .02em; background: rgba(59, 130, 246, .12); color: var(--blue-t2); border: 1px solid var(--blue-line2); }
 .top-right { display: flex; align-items: center; gap: 10px; }
@@ -62,7 +64,10 @@ main { padding-top: 22px; padding-bottom: calc(28px + env(safe-area-inset-bottom
 
 /* Curva */
 .eq-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 14px; padding-bottom: 16px; }
-.big { font: 800 clamp(30px, 9vw, 38px)/1.1 var(--mono); letter-spacing: -.03em; margin-top: 4px; white-space: nowrap; }
+.eq-greet { flex: 1 1 100%; margin: 0; font: 600 14.5px/1.45 var(--sans); letter-spacing: -.01em; text-transform: none; color: var(--text); max-width: 36em; }
+.eq-greet .greet-break { display: none; }
+@media (max-width: 699px) { .eq-greet { font-size: 13.5px; line-height: 1.45; max-width: none; } .eq-greet .greet-break { display: unset; } }
+.big { font: 800 clamp(30px, 9vw, 38px)/1.1 var(--mono); letter-spacing: -.03em; margin-top: 6px; white-space: nowrap; }
 .chip-row { margin-top: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .chg { display: inline-flex; align-items: center; gap: 8px; padding: 4px 11px; border-radius: 999px; font: 700 12px var(--mono); background: #0e1f2e; border: 1px solid rgba(59, 130, 246, .25); color: var(--blue-t2); white-space: nowrap; }
 .chg.neg { background: #2a1219; border-color: rgba(244, 63, 94, .35); color: var(--red-t); }
@@ -235,7 +240,7 @@ dialog .dtag { font: 600 10px var(--mono); color: var(--blue-t); letter-spacing:
 /* Desbloqueo */
 .unlock-wrap { min-height: calc(100vh - 160px); display: grid; place-items: center; }
 .unlock { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--blue-line); border-radius: 20px; padding: 26px 20px 22px; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
-.unlock .logo { width: 48px; height: 48px; border-radius: 14px; }
+.unlock .logo { width: 56px; height: 56px; border-radius: 16px; }
 .unlock h1 { font-size: 22px; letter-spacing: -.02em; margin: 16px 0 4px; }
 .unlock .sub { font-size: 13px; }
 .field-label { display: block; margin: 20px 0 8px; }

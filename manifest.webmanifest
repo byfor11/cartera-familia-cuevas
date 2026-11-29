@@ -1,7 +1,7 @@
 {
-  "name": "Cartera Family",
-  "short_name": "Cartera",
-  "description": "Capital, rentabilidad, ratios y posiciones de la cartera familiar",
+  "name": "Cartera Familia Cuevas",
+  "short_name": "Familia Cuevas",
+  "description": "Capital, rentabilidad, ratios y posiciones de la Cartera Familia Cuevas",
   "lang": "es",
   "start_url": "./",
   "scope": "./",
