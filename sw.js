@@ -1,5 +1,5 @@
 /* Cartera Family service worker: red primero (con límite de tiempo) y caché de respaldo para usarla sin conexión. */
-const CACHE = 'cartera-family-v24-d20261204-aa8c89-mb25e68';
+const CACHE = 'cartera-family-v24-d20261208-77768e-me18eec';
 const ASSETS = ['./', 'index.html', 'style.css', 'format.js', 'chart.js', 'crypto.js', 'app.js', 'market.js', 'gestion.js', 'manifest.webmanifest', 'fonts/inter-latin.woff2', 'fonts/jetbrains-mono-latin.woff2', 'data/portfolio.enc.json', 'data/market.enc.json', 'data/models.enc.json',
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/favicon.svg', 'icons/logo.svg'];
 self.addEventListener('install', (e) => {
