@@ -247,7 +247,7 @@
     if (p === '1d') return s.serie.slice(-5);  // CNN no publica serie intradía: últimos 5 días como contexto
     const last = s.serie[s.serie.length - 1][0], d = new Date(last + 'T12:00:00Z');
     if (p === '1w') d.setUTCDate(d.getUTCDate() - 7);
-    else d.setUTCMonth(d.getUTCMonth() - { '1m': 1, '3m': 3, '6m': 6, '1y': 12 }[p]);
+    else { const day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - { '1m': 1, '3m': 3, '6m': 6, '1y': 12 }[p]); const dim = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); d.setUTCDate(Math.min(day, dim)); }  // fin de mes: 31/12 → 30/11
     const from = d.toISOString().slice(0, 10);
     return s.serie.filter((x) => x[0] >= from);
   }
