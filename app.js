@@ -5,7 +5,7 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const state = { tab: 'cartera', data: null, view: 'graph', calUnit: 'pct', period: 'all', ovl: { bench: false }, month: null, sort: 'valor', q: '', tipo: '', hideHero: false, hideValor: false };
-  const TIPO_K = { 'Renta Variable': 'rv', 'Renta Variable (indexado)': 'rv', 'Renta Fija': 'rf', 'Monetario': 'mon', 'Retorno Absoluto': 'ra', 'Plan de pensiones': 'pp', 'Liquidez': 'liq' };
+  const TIPO_K = { 'Renta Variable': 'rv', 'Renta Variable (indexado)': 'rv', 'Renta Fija': 'rf', 'Monetario': 'mon', 'Retorno Absoluto': 'ra', 'Plan de pensiones': 'pp', 'Acción': 'ac', 'Liquidez': 'liq' };
   const tk = (t) => TIPO_K[t] || 'liq';
   const arrow = (x) => (x > 0 ? '▲' : x < 0 ? '▼' : '■');
   const signed = (x, fmt) => `<span class="${F.sign(x)}"><span aria-hidden="true">${arrow(x)} </span>${fmt(x)}</span>`;
@@ -176,8 +176,8 @@
         + row('gain', 'Rentabilidad TWR', F.pctSigned(twr[i]), F.sign(twr[i]))
         + (state.ovl.bench ? row('bench', 'Benchmark', F.pctSigned(bench[i])) : '')
         + (m ? `<span class="tip-ini"><i class="ptsw" aria-hidden="true"></i>Aportación ${esc(m.plataforma)} (${dm(m.f_aportacion)}): <b>${heroEur(m.importe)}</b></span>`
-             + `<span class="tip-sub">Compras de fondos: ${m.compras.map(dm).join(' · ')}</span>`
-           : fl > 0.005 && i > 0 ? `<span class="tip-sub">Compras de fondos del día: ${heroEur(fl)}</span>` : '');
+             + `<span class="tip-sub">${m.tipo === 'Acción' ? 'Compra de acciones' : 'Compras de fondos'}: ${m.compras.map(dm).join(' · ')}</span>`
+           : fl > 0.005 && i > 0 ? `<span class="tip-sub">Compras del día: ${heroEur(fl)}</span>` : '');
     };
     const tipText = (i) => `${F.date(dates[i])}. Valor ${heroEur(s[i].v)}.${cus[i] > 0.004 ? ` Custodia Fidelity acumulada ${heroEur(cus[i])}.` : ''} ${baseName} ${heroEur(baseEur[i])}. ${gain[i] >= 0 ? 'Ganancia' : 'Pérdida'} ${heroEur(gain[i], true)}, ${F.pctSigned(gpct[i])}. Rentabilidad TWR ${F.pctSigned(twr[i])}.` + (iniAt[i] ? ` Aportación a ${iniAt[i].plataforma} el ${F.date(iniAt[i].f_aportacion)}: ${heroEur(iniAt[i].importe)}.` : '') + (state.ovl.bench ? ` Benchmark ${F.pctSigned(bench[i])}.` : '');
     const opts = {
@@ -264,11 +264,12 @@
     const days = Math.round((new Date(d.fecha_datos) - new Date(d.inicio)) / 864e5);
     const m = Math.floor(days / 30.44), rest = Math.round(days - m * 30.44);
     const nF = d.posiciones.filter((p) => p.id !== 'efectivo').length, hasCash = d.posiciones.some((p) => p.id === 'efectivo');
-    const plats = [...new Set(d.posiciones.map((p) => p.plataforma))];
+    const nA = d.posiciones.filter((p) => p.tipo === 'Acción').length;
+    const plats = [...new Set(d.posiciones.filter((p) => !(p.tipo === 'Acción' && (!p.plataforma || p.plataforma === 'no indicada'))).map((p) => p.plataforma))];
     const row = (ico, t, s, v) => `<div class="info-row"><div class="l"><span class="sec-ico">${ico}</span><div><div class="ttl">${t}</div><div class="s">${s}</div></div></div><div class="r">${v}</div></div>`;
     return `<div class="info-list"><h2 class="label">Información cartera</h2><div style="margin-top:10px">
       ${row(ICON.cal, 'Tiempo de inversión activa', 'invirtiendo desde el ' + F.date(d.inicio), `${m} meses${rest ? ' y ' + rest + ' días' : ''}`)}
-      ${row(ICON.layers, 'Activos en cartera', 'posiciones activas', `${nF} fondos${hasCash ? ' + liquidez' : ''}`)}
+      ${row(ICON.layers, 'Activos en cartera', 'posiciones activas', `${nF - nA} fondos${nA ? ' + ' + nA + (nA === 1 ? ' acción' : ' acciones') : ''}${hasCash ? ' + liquidez' : ''}`)}
       ${row(ICON.bank, 'Plataformas', plats.join(' · '), `${plats.length}`)}
       ${row(ICON.clock, 'Datos a', 'último valor liquidativo', F.date(d.fecha_datos))}
     </div></div>`;
@@ -309,11 +310,11 @@
     return `<section class="panel" id="posiciones" tabindex="-1" aria-labelledby="h-pos">
       <div class="tabs" role="presentation"><span class="tab">${ICON.brief}Posiciones activas <span class="badge">${d.posiciones.length}</span></span></div>
       <div class="pos-h"><div><div class="sec-h"><span class="sec-ico">${ICON.brief}</span><h2 id="h-pos">Posiciones activas</h2></div>
-        <p class="sub">Fondos y liquidez de la cartera. Toca un fondo para ver todos sus datos.</p></div>
+        <p class="sub">${d.posiciones.some((p) => p.tipo === 'Acción') ? 'Fondos, acciones y liquidez de la cartera. Toca una posición para ver todos sus datos.' : 'Fondos y liquidez de la cartera. Toca un fondo para ver todos sus datos.'}</p></div>
         <div class="filters"><label class="search"><span class="sr-only">Buscar fondo, ISIN o plataforma</span>${ICON.search}<input id="q" type="search" placeholder="Buscar fondo o ISIN…" autocomplete="off" value="${esc(state.q)}"></label>
         <label><span class="sr-only">Filtrar por tipo</span><select id="tipo"><option value="">Todos los tipos</option>${tipos.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select></label></div></div>
       <div class="table-scroll" role="region" aria-label="Tabla de fondos, desliza en horizontal" tabindex="0" id="ftable"></div>
-      <div class="pos-foot"><p class="fine">«Cantidad comprada» = participaciones compradas (no ha habido ventas, así que son las que se tienen hoy). «Precio actual (NAV)» = valor liquidativo por participación a ${F.date(d.fecha_datos)}; si es de otra fecha se indica debajo. Valor = cantidad × NAV. <span class="mark">†</span> Participaciones estimadas (aportado / NAV de compra). <span class="mark">‡</span> Fecha de compra aproximada, deducida por VL. «Desde compra» y «€ desde compra» = valor − invertido de cada fondo (antes de la custodia externa). «Total fondos» es su suma (valor − aportado); al restarle la custodia de Fidelity acumulada sale el «Resultado neto», el mismo importe y % del gráfico y de la tarjeta de rentabilidad. «Diario» = variación del último día del histórico (${F.date(d.fecha_datos)}). Tendencia: NAV desde la compra.</p></div>
+      <div class="pos-foot"><p class="fine">«Cantidad comprada» = participaciones compradas (no ha habido ventas, así que son las que se tienen hoy). «Precio actual (NAV)» = valor liquidativo por participación a ${F.date(d.fecha_datos)}; si es de otra fecha se indica debajo. Valor = cantidad × NAV. ${d.posiciones.some((p) => p.tipo === 'Acción') ? 'En las acciones, cantidad = número de acciones y precio actual = precio de cierre por acción. ' : ''}<span class="mark">†</span> Participaciones estimadas (aportado / NAV de compra). <span class="mark">‡</span> Fecha de compra aproximada, deducida por VL. «Desde compra» y «€ desde compra» = valor − invertido de cada fondo (antes de la custodia externa). «${d.posiciones.some((p) => p.tipo === 'Acción') ? 'Total posiciones' : 'Total fondos'}» es su suma (valor − aportado); al restarle la custodia de Fidelity acumulada sale el «Resultado neto», el mismo importe y % del gráfico y de la tarjeta de rentabilidad. «Diario» = variación del último día del histórico (${F.date(d.fecha_datos)}). Tendencia: NAV desde la compra.</p></div>
     </section>`;
   }
   /* v19: tabla de fondos reutilizable (Mi cartera y, en Gestión personal, los fondos de cada tipo de una cartera modelo).
@@ -334,7 +335,7 @@
     return `<table class="ftable"><caption class="sr-only">${esc(o.caption)}</caption>
       <thead><tr><th scope="col" class="first">Fondo / posición</th><th scope="col" class="l">Tipo</th><th scope="col" class="wrap">${L.qty}<small class="thsub">${L.qtySub}</small></th><th scope="col" class="wrap">Precio actual (NAV)<small class="thsub">por participación</small></th>${th('valor', 'Valor en EUR')}${th('diario', 'Diario')}${th('compra', L.since)}${th('eur', L.sinceEur)}${th('peso', 'Peso %')}<th scope="col">Tendencia</th></tr></thead>
       <tbody>${list.length ? list.map((p) => `<tr data-test="pos-${esc(p.id)}">
-        <th scope="row" class="first"><button type="button" class="fname" ${btn}="${esc(p.id)}" aria-label="${esc(p.nombre)}: ver detalle"><span class="nm">${esc(p.nombre)}</span>${marks(p)}<small>${p.isin ? esc(p.isin) + ' · ' : ''}${esc(p.plataforma)}</small></button></th>
+        <th scope="row" class="first"><button type="button" class="fname" ${btn}="${esc(p.id)}" aria-label="${esc(p.nombre)}: ver detalle"><span class="nm">${esc(p.nombre)}</span>${marks(p)}<small>${p.isin ? esc(p.isin) + ' · ' : ''}${esc(p.tipo === 'Acción' && p.ticker && (!p.plataforma || p.plataforma === 'no indicada') ? 'Acción · ' + p.ticker : p.plataforma)}</small>
         <td class="l"><span class="pill ${p.tipoCls || 'k-' + tk(p.tipo)}">${esc(p.tipo)}</span></td>
         <td data-test="cantidad">${p.participaciones == null ? '—' : exact(p.participaciones)}${p.estimado ? '<span class="mark" aria-label="estimadas">†</span>' : ''}</td>
         <td data-test="nav" title="${p.vl == null ? '' : 'NAV del ' + F.date(p.fecha_vl)}">${p.vl == null ? '—' : exact(p.vl) + '\u00a0€'}${p.vl != null && p.fecha_vl !== o.fecha ? `<small class="navd">${F.date(p.fecha_vl).slice(0, 5)}</small>` : ''}</td>
@@ -355,7 +356,7 @@
     const totPl = list.reduce((a, p) => a + Math.round(p.pl * 100), 0) / 100, totInv = list.reduce((a, p) => a + p.invertido, 0);
     $('#ftable').innerHTML = fundTable({ list, sort: state.sort, fecha: state.data.fecha_datos, privacyEye: true, caption: `Posiciones activas a ${F.date(d.fecha_datos)}`, foot: () => {
         const full = list.length === d.posiciones.length, cu = d.resumen.custodia_acum || 0, net = d.resumen.pl;
-        const sub = `<tr${full ? ' class="tf-sub"' : ''}><th scope="row" class="first">${full ? 'Total fondos <small>valor − aportado</small>' : 'Total (filtrado)'}</th><td></td><td></td><td></td><td class="val" data-test="total-valor">${colEur(tot)}</td><td></td><td data-test="${full ? 'sum-plp' : 'total-plp'}">${totInv ? signed(totPl / totInv, (x) => F.pctSigned(x)) : ''}</td><td class="eurc" data-test="${full ? 'sum-pl-eur' : 'total-pl-eur'}">${signed(totPl, (x) => F.eurSigned(x))}</td><td>${F.pct(totW)}</td><td></td></tr>`;
+        const sub = `<tr${full ? ' class="tf-sub"' : ''}><th scope="row" class="first">${full ? (d.posiciones.some((p) => p.tipo === 'Acción') ? 'Total posiciones <small>valor − aportado</small>' : 'Total fondos <small>valor − aportado</small>') : 'Total (filtrado)'}</th><td></td><td></td><td></td><td class="val" data-test="total-valor">${colEur(tot)}</td><td></td><td data-test="${full ? 'sum-plp' : 'total-plp'}">${totInv ? signed(totPl / totInv, (x) => F.pctSigned(x)) : ''}</td><td class="eurc" data-test="${full ? 'sum-pl-eur' : 'total-pl-eur'}">${signed(totPl, (x) => F.eurSigned(x))}</td><td>${F.pct(totW)}</td><td></td></tr>`;
         if (!full) return sub;
         // v12: total neto = suma por fondo − custodia de Fidelity acumulada = rentab_neta_eur (gráfico y tarjeta)
         return sub + `<tr class="tf-cus"><th scope="row" class="first">Custodia Fidelity <small>acumulada, aún no cobrada</small></th><td></td><td></td><td></td><td></td><td></td><td></td><td class="eurc" data-test="custodia-eur">${signed(-cu, (x) => F.eurSigned(x))}</td><td></td><td></td></tr>`
@@ -366,25 +367,29 @@
   function openSheet(id) {
     const p = state.data.posiciones.find((x) => x.id === id); if (!p) return;
     const extra = [];
-    extra.push(['Tipo', p.tipo]); extra.push(['Plataforma', p.plataforma]);
+    const accion = p.tipo === 'Acción';
+    extra.push(['Tipo', p.tipo]);
+    if (accion && p.ticker) extra.push(['Ticker', p.ticker]);
+    extra.push(['Plataforma', p.plataforma]);
     if (p.isin) extra.push(['ISIN', p.isin + (p.codigo_dgs && p.codigo_dgs === p.isin ? ' (código DGS)' : '')]);
-    if (p.participaciones != null) extra.push(['Cantidad comprada', exact(p.participaciones) + ' participaciones' + (p.estimado ? ' †' : '') + ' (sin ventas: es la que se tiene hoy)']);
-    if (p.vl != null) extra.push(['Precio actual (NAV)', exact(p.vl) + '\u00a0€ por participación · ' + F.date(p.fecha_vl) + (p.fecha_vl !== state.data.fecha_datos ? ' (un día por delante del resto)' : '')]);
-    if (p.vl_compra != null) extra.push(['NAV medio de compra', exact(p.vl_compra) + '\u00a0€']);
+    if (p.participaciones != null) extra.push(['Cantidad comprada', exact(p.participaciones) + (accion ? ' acciones' : ' participaciones') + (p.estimado ? ' †' : '') + ' (sin ventas: es la que se tiene hoy)']);
+    if (p.vl != null) extra.push([accion ? 'Precio actual' : 'Precio actual (NAV)', exact(p.vl) + '\u00a0€ por ' + (accion ? 'acción' : 'participación') + ' · ' + F.date(p.fecha_vl) + (p.fecha_vl !== state.data.fecha_datos ? ' (un día por delante del resto)' : '')]);
+    if (p.vl_compra != null) extra.push([accion ? 'Precio de compra' : 'NAV medio de compra', exact(p.vl_compra) + '\u00a0€']);
     extra.push(['Invertido', F.eur(p.invertido)]);
+    if (accion) extra.push(['Rentabilidad neta', (p.pl > 0 ? '+' : p.pl < 0 ? '−' : '') + F.eur(Math.abs(p.pl)) + ' (' + F.pctSigned(p.plp) + ')']);
     if (p.fecha_compra) extra.push(['Fecha de compra', F.date(p.fecha_compra) + (p.fecha_aprox ? ' ‡' : '') + (p.confianza ? ` (confianza ${p.confianza})` : '')]);
     if (p.fecha_compra_nota) extra.push(['Nota de compra', p.fecha_compra_nota]);
-    if (p.ter != null) extra.push(['TER (gastos corrientes)', F.num(p.ter, 2) + ' %' + (p.ter_nota ? ' — ' + p.ter_nota : '')]);
+    if (p.ter != null && !accion) extra.push(['TER (gastos corrientes)', F.num(p.ter, 2) + ' %' + (p.ter_nota ? ' — ' + p.ter_nota : '')]);
     if (p.custodia_externa != null) extra.push(['Custodia externa', F.num(p.custodia_externa, 2) + ' % anual']);
-    Object.entries(p.comisiones || {}).forEach(([k, v]) => { if (k !== 'fuente') extra.push(['Comisión: ' + label(k), v]); });
+    Object.entries(p.comisiones || {}).forEach(([k, v]) => { if (k !== 'fuente') extra.push(['Comisión: ' + (accion && k === 'gestion' ? 'Gestión' : label(k)), v]); });
     if (p.comisiones && p.comisiones.fuente) extra.push(['Fuente comisiones', p.comisiones.fuente]);
     if (p.nota) extra.push(['Nota', p.nota]);
     (p.avisos || []).forEach((a) => extra.push(['Aviso', a]));
     $('#sheet-body').innerHTML = `<div class="sheet-top"><p class="dtag">${esc(p.tipo)} · ${esc(p.plataforma)}</p><button type="submit" class="icon-btn" value="close" aria-label="Cerrar detalle">✕</button></div><h2 id="sheet-title">${esc(p.nombre)}${marks(p)}</h2>
       <div class="sheet-nums"><div><span>Valor</span><b>${F.eur(p.valor)}</b></div><div><span>Peso</span><b>${F.pct(p.peso)}</b></div><div><span>Desde compra</span><b class="nw">${signed(p.pl, F.eurSigned)}</b><b class="nw">${signed(p.plp, F.pctSigned)}</b></div></div>
-      ${p.spark && p.spark.length > 1 ? `<p class="label">VL desde la compra (${F.date(p.spark_desde)})</p>${sparkSvg(p.spark, 300, 60).replace('class="spark"', 'class="spark" style="width:100%;height:60px;margin:6px 0 10px" preserveAspectRatio="none" viewBox="0 0 300 60"')}` : ''}
+      ${p.spark && p.spark.length > 1 ? `<p class="label">${accion ? 'Precio' : 'VL'} desde la compra (${F.date(p.spark_desde)})</p>${sparkSvg(p.spark, 300, 60).replace('class="spark"', 'class="spark" style="width:100%;height:60px;margin:6px 0 10px" preserveAspectRatio="none" viewBox="0 0 300 60"')}` : ''}
       <dl class="dl">${extra.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-      ${p.fuente_vl ? `<p class="fine">Fuente del VL: <a href="${esc(p.fuente_vl)}" target="_blank" rel="noopener">${esc(new URL(p.fuente_vl).hostname)}</a></p>` : ''}`;
+      ${p.fuente_vl ? `<p class="fine">${accion ? 'Fuente del precio' : 'Fuente del VL'}: <a href="${esc(p.fuente_vl)}" target="_blank" rel="noopener">${esc(new URL(p.fuente_vl).hostname)}</a></p>` : ''}`;
     const dlg = $('#sheet'); dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', ''); dlg.scrollTop = 0;
   }
 
@@ -395,7 +400,7 @@
     const shortH = `<p class="fine">Historial corto (${r.n_rentabilidades} días): dato orientativo.</p>`;
     const T = {
       neto: ['Rentabilidad neta', 'Neta', `<p>Dinero ganado o perdido sobre lo aportado: <b>valor actual − custodia acumulada − aportado</b>.</p><p>El valor de cada fondo ya descuenta sus gastos (TER) y además se resta la custodia de Renta 4 del fondo indexado (${F.eur(d.resumen.custodia_acum)} hasta ahora). El porcentaje es sobre lo aportado (${F.eur(d.resumen.invertido)}).</p><p>No hay rentabilidad objetivo definida, así que no se muestra ninguna barra de objetivo.</p>`],
-      twr: ['Cómo leer el gráfico y los periodos', 'TWR y ganancia', `<p><b>Gráfico</b>: la línea discontinua es el <b>capital aportado</b> y la línea azul es la cartera. Cuando el resultado neto es positivo, la línea azul va <b>por encima</b> (zona verde); cuando es negativo, <b>por debajo</b> (zona roja). El % es el <b>resultado neto ÷ lo aportado</b>, con la custodia de Fidelity ya restada: la misma cifra que la tarjeta «Rentabilidad neta». En 1 día, 1 semana y 1 mes la base es el valor neto al inicio del periodo más lo aportado después. Los puntos verdes marcan las dos aportaciones: ${d.inicios.map((m) => `${esc(m.plataforma)} el ${F.date(m.f_aportacion)} (${F.eur(m.importe)})`).join(' y ')}. Los escalones de la línea discontinua están en las fechas de compra de los fondos, que es cuando el dinero empezó a invertirse.</p><p><b>Ganancia / pérdida €</b> (resultado neto): valor − custodia de Fidelity acumulada − aportado, el mismo dato que da Cartera Familia Cuevas (rentab_neta_eur). En los periodos: valor neto final − valor neto inicial − aportaciones del periodo; el % es ese importe ÷ (valor neto inicial + aportaciones). Desde el inicio: ${F.eurSigned(d.resumen.pl)} (${F.pctSigned(d.resumen.plp)}); sin restar la custodia (${F.eur(d.resumen.custodia_acum)}) serían ${F.eurSigned(d.resumen.valor - d.resumen.invertido)}.</p><p><b>Rentabilidad TWR</b> (en el tooltip y junto al importe): rentabilidad <b>ponderada por tiempo</b>, lo que ha hecho el dinero sin que influyan las aportaciones. Desde el inicio: ${F.pctSigned(d.resumen.twr)} (anualizada ${F.pctSigned(d.resumen.twr_anual)}). Es la base de las métricas de riesgo.</p><p><b>YTD</b>: en lo que va de año (desde el 01/01, o desde el inicio si la cartera empezó este año).</p><p>¿Por qué la TWR (${F.pctSigned(d.resumen.twr)}) es más negativa que el resultado neto sobre lo aportado (${F.pctSigned(d.resumen.plp)})? La TWR da el mismo peso a cada día: en las primeras semanas solo había una parte del dinero y cayó; en euros esa caída pesó poco.</p>`],
+      twr: ['Cómo leer el gráfico y los periodos', 'TWR y ganancia', `<p><b>Gráfico</b>: la línea discontinua es el <b>capital aportado</b> y la línea azul es la cartera. Cuando el resultado neto es positivo, la línea azul va <b>por encima</b> (zona verde); cuando es negativo, <b>por debajo</b> (zona roja). El % es el <b>resultado neto ÷ lo aportado</b>, con la custodia de Fidelity ya restada: la misma cifra que la tarjeta «Rentabilidad neta». En 1 día, 1 semana y 1 mes la base es el valor neto al inicio del periodo más lo aportado después. Los puntos verdes marcan ${d.inicios.length === 2 ? 'las dos aportaciones' : 'las aportaciones'}: ${d.inicios.map((m) => `${esc(m.plataforma)} el ${F.date(m.f_aportacion)} (${F.eur(m.importe)})`).join(' y ')}. Los escalones de la línea discontinua están en las fechas de compra${d.posiciones.some((p) => p.tipo === 'Acción') ? ' de fondos y acciones' : ' de los fondos'}, que es cuando el dinero empezó a invertirse.</p><p><b>Ganancia / pérdida €</b> (resultado neto): valor − custodia de Fidelity acumulada − aportado, el mismo dato que da Cartera Familia Cuevas (rentab_neta_eur). En los periodos: valor neto final − valor neto inicial − aportaciones del periodo; el % es ese importe ÷ (valor neto inicial + aportaciones). Desde el inicio: ${F.eurSigned(d.resumen.pl)} (${F.pctSigned(d.resumen.plp)}); sin restar la custodia (${F.eur(d.resumen.custodia_acum)}) serían ${F.eurSigned(d.resumen.valor - d.resumen.invertido)}.</p><p><b>Rentabilidad TWR</b> (en el tooltip y junto al importe): rentabilidad <b>ponderada por tiempo</b>, lo que ha hecho el dinero sin que influyan las aportaciones. Desde el inicio: ${F.pctSigned(d.resumen.twr)} (anualizada ${F.pctSigned(d.resumen.twr_anual)}). Es la base de las métricas de riesgo.</p><p><b>YTD</b>: en lo que va de año (desde el 01/01, o desde el inicio si la cartera empezó este año).</p><p>¿Por qué la TWR (${F.pctSigned(d.resumen.twr)}) es más negativa que el resultado neto sobre lo aportado (${F.pctSigned(d.resumen.plp)})? La TWR da el mismo peso a cada día: en las primeras semanas solo había una parte del dinero y cayó; en euros esa caída pesó poco.</p>`],
       vol: ['Volatilidad', 'σ ann', `<p>Cuánto oscila la cartera de un día para otro, llevado a un año. A más volatilidad, más vaivenes por el camino.</p><p>${F.pct(r.volatilidad)} es baja: más de la mitad de la cartera está en monetario y renta fija. La bolsa mundial suele moverse entre el 12 % y el 20 %.</p><p class="fine">Desviación típica de las rentabilidades diarias TWR × √252. Coincide con Cartera Familia Cuevas (${F.num(r.volatilidad_fuente_pct, 2)} %).</p>`],
       sharpe: ['Ratio de Sharpe', 'SR', `<p>Rentabilidad <b>por encima del tipo sin riesgo</b> por cada unidad de riesgo. Por encima de 1 se considera bueno; negativo significa que en este periodo habría rendido más dejar el dinero al tipo sin riesgo.</p><p>Tipo sin riesgo: <b>${esc(lr.nombre)}</b>, media ${F.num(lr.medio_pct, 3)} % del ${F.date(lr.desde)} al ${F.date(lr.hasta)} (habría rendido ${F.pctSigned(r.rf_total)} en el periodo).</p><p class="fine">Media diaria de (rentabilidad − €STR) / desviación típica de esos excesos × √252. Fuente: <a href="${esc(lr.web)}" target="_blank" rel="noopener">BCE, serie ${esc(lr.serie)}</a>.</p>${shortH}`],
       sortino: ['Ratio de Sortino', 'Sortino', `<p>Como el Sharpe, pero <b>solo penaliza las caídas</b>: la volatilidad de los días en que la cartera rinde menos que el €STR. Los días buenos no cuentan como «riesgo».</p><p>${F.num(r.sortino, 2)}: negativo porque en el periodo la cartera ha rendido menos que el €STR.</p><p class="fine">Exceso medio anualizado / desviación a la baja anualizada (objetivo = €STR).</p>${shortH}`],
@@ -414,10 +419,11 @@
   function footerHtml(d) {
     const b = d.benchmark, lr = d.libre_riesgo;
     return `<section class="card foot" aria-labelledby="h-foot"><h2 id="h-foot">Datos, fuentes y avisos</h2>
-      <p>Datos a <b data-test="datos-a">${F.dateLong(d.fecha_datos)}</b> (último día con el valor liquidativo de todos los fondos). ${esc(d.fecha_datos_nota || '')}</p>
+      <p>Datos a <b data-test="datos-a">${F.dateLong(d.fecha_datos)}</b> (último día con el valor liquidativo de todos los fondos${d.posiciones.some((p) => p.tipo === 'Acción') ? ' y el cierre de las acciones' : ''}). ${esc(d.fecha_datos_nota || '')}</p>
       <p>Actualizado el <b data-test="actualizado">${F.when(d.generado)}</b> (hora de Madrid): es cuando se reconstruyó esta versión, no un día extra de la cartera.</p>
       <h3>Avisos</h3><ul>${d.avisos.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>
       <h3>Fuentes</h3><ul><li>Posiciones, histórico y comisiones: bot Cartera Familia Cuevas (VL de FT Markets, quefondos y las gestoras).</li>
+      ${d.posiciones.some((p) => p.tipo === 'Acción') ? '<li>Acciones: cierres de Yahoo Finance y, como respaldo, FT Markets.</li>' : ''}
       <li>Tipo sin riesgo: <a href="${esc(lr.web)}" target="_blank" rel="noopener">€STR, Banco Central Europeo</a>.</li>
       ${b.componentes.filter((c) => c.ticker !== '€STR').map((c) => `<li>Benchmark ${esc(c.clase.toLowerCase())}: ${esc(c.nombre)} — ${esc(b.fuente_precios)}.</li>`).join('')}</ul>
       <h3>Método</h3><p class="fine" style="margin-top:0">${esc(d.ratios.metodo)}</p>
